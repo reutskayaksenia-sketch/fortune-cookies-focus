@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fortune Cookies</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    font-family: Georgia, serif;
+    background:#fdf6ec;
+    color:#4b331d;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:30px 20px 60px;
+}
+
+h1{
+    margin:0;
+    font-size:2.6rem;
+    text-align:center;
+}
+
+.subtitle{
+    margin-top:10px;
+    max-width:700px;
+    text-align:center;
+    color:#8a6a45;
+}
+
+.scene{
+    margin-top:25px;
+    width:min(1200px,100%);
+    height:72vh;
+    min-height:600px;
+    position:relative;
+    background:rgba(255,255,255,0.35);
+    border-radius:26px;
+    overflow:hidden;
+}
+
+.counter{
+    position:absolute;
+    top:15px;
+    right:15px;
+    background:rgba(255,255,255,0.85);
+    padding:8px 12px;
+    border-radius:999px;
+    font-size:14px;
+    z-index:5;
+}
+
+.cookie{
+    position:absolute;
+    width:92px;
+    height:92px;
+    cursor:pointer;
+    transition:transform .25s ease, opacity .25s ease;
+}
+
+.cookie:hover{
+    transform:scale(1.1) rotate(var(--r));
+}
+
+.cookie.opened{
+    opacity:0.35;
+    pointer-events:none;
+}
+
+.overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.55);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    opacity:0;
+    visibility:hidden;
+    transition:.25s;
+}
+
+.overlay.active{
+    opacity:1;
+    visibility:visible;
+}
+
+.modal{
+    background:#fff;
+    width:min(520px,90%);
+    border-radius:22px;
+    padding:30px;
+    text-align:center;
+    transform:scale(0.8);
+    transition:.25s;
+}
+
+.overlay.active .modal{
+    transform:scale(1);
+}
+
+.emoji{font-size:2.5rem}
+
+.phrase{
+    margin-top:10px;
+    font-size:12px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color:#b06a1d;
+}
+
+.text{
+    margin-top:14px;
+    font-size:1.1rem;
+    line-height:1.6;
+}
+
+.text strong{color:#9a4d00}
+
+button{
+    margin-top:18px;
+    padding:10px 18px;
+    border:none;
+    border-radius:999px;
+    background:#e8a020;
+    color:#fff;
+    cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Fortune Cookies</h1>
+<div class="subtitle">Choose a cookie and receive a quiet message of guidance.</div>
+
+<div class="scene" id="scene">
+    <div class="counter" id="counter">0 / 5</div>
+</div>
+
+<div class="overlay" id="overlay">
+    <div class="modal">
+        <div class="emoji">🥠</div>
+        <div class="phrase" id="phrase"></div>
+        <div class="text" id="text"></div>
+        <button onclick="closeModal()">Close</button>
+    </div>
+</div>
+
+<script>
+
+const data = [
+{
+phrase:"persuasive",
+text:"Your voice is more <strong>persuasive</strong> than you think — calm confidence naturally draws people toward your ideas."
+},
+{
+phrase:"draughty",
+text:"Even in a <strong>draughty</strong> room where nothing feels settled, warmth finds you through small human moments."
+},
+{
+phrase:"inaccessible",
+text:"What once felt <strong>inaccessible</strong> is quietly becoming part of your path, step by step."
+},
+{
+phrase:"snug",
+text:"You are moving toward something <strong>snug</strong> and safe, where even silence feels like comfort."
+},
+{
+phrase:"meet halfway",
+text:"You will learn that people are more willing to <strong>meet halfway</strong> than you once believed."
+},
+{
+phrase:"interfere with",
+text:"Do not let doubt <strong>interfere with</strong> your progress — your direction is already forming clearly."
+}
+];
+
+const scene=document.getElementById("scene");
+const overlay=document.getElementById("overlay");
+const phraseEl=document.getElementById("phrase");
+const textEl=document.getElementById("text");
+const counter=document.getElementById("counter");
+
+let opened=0;
+
+function svg(){
+return `
+<svg viewBox="0 0 100 100">
+<defs>
+<radialGradient id="g" cx="40%" cy="30%">
+<stop offset="0%" stop-color="#f5c84a"/>
+<stop offset="60%" stop-color="#e8a020"/>
+<stop offset="100%" stop-color="#b86010"/>
+</radialGradient>
+</defs>
+
+<ellipse cx="50" cy="85" rx="28" ry="9" fill="#c87820" opacity="0.25"/>
+
+<ellipse cx="50" cy="45" rx="34" ry="31" fill="url(#g)"/>
+
+<path d="M25 48 Q50 62 75 48" stroke="#8a4510" stroke-width="4" fill="none"/>
+<path d="M27 44 Q50 56 73 44" stroke="#ffd97a" stroke-width="1.5" fill="none"/>
+
+<circle cx="40" cy="48" r="2" fill="#7a3d10"/>
+<circle cx="60" cy="48" r="2" fill="#7a3d10"/>
+</svg>`;
+}
+
+function place(){
+const used=[];
+const rect=scene.getBoundingClientRect();
+
+data.forEach(d=>{
+let x,y,ok=false;
+
+while(!ok){
+x=Math.random()*(rect.width-100)+10;
+y=Math.random()*(rect.height-120)+60;
+ok=true;
+for(let u of used){
+if(Math.hypot(u.x-x,u.y-y)<95) ok=false;
+}
+}
+
+used.push({x,y});
+
+const el=document.createElement("div");
+el.className="cookie";
+
+const r=Math.random()*360;
+el.style.left=x+"px";
+el.style.top=y+"px";
+el.style.setProperty("--r",r+"deg");
+el.style.transform=`rotate(${r}deg)`;
+
+el.innerHTML=svg();
+
+el.onclick=()=>{
+phraseEl.textContent=d.phrase;
+textEl.innerHTML=d.text;
+overlay.classList.add("active");
+
+if(!el.classList.contains("opened")){
+el.classList.add("opened");
+opened++;
+counter.textContent=`${opened} / ${data.length}`;
+}
+};
+
+scene.appendChild(el);
+});
+}
+
+function closeModal(){
+overlay.classList.remove("active");
+}
+
+overlay.onclick=e=>{
+if(e.target===overlay) closeModal();
+}
+
+place();
+
+</script>
+
+</body>
+</html>
